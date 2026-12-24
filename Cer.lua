@@ -13,7 +13,12 @@ local BG_ASSET_ID = "rbxassetid://5206932266"
 local TIMED_BOSSES = {
     {name = "Zoro", label = "Zoro (Boss)"},
     {name = "Shanks", label = "Shanks (Boss)"},
-    {name = "Sung Jin-Woo", label = "Sung Jin-Woo (Boss)"}
+    {name = "Sung Jin-Woo", label = "Sung Jin-Woo (Boss)"},
+    {name = "Grimmjow", label = "Grimmjow (Boss)"},
+    {name = "Choso", label = "Choso (Boss)"},
+    {name = "Killua", label = "Killua (Boss)"},
+    {name = "Guts", label = "Guts (Boss)"},
+    {name = "Kizaru", label = "Kizaru (Boss)"}
 }
 
 -- 2. Quest Bosses (Priority 1)
@@ -45,7 +50,7 @@ local cfg = {
     farmMob = false,
     autoEquip = true,
     noclip = true,
-    selectedTimed = {[1] = true, [2] = true, [3] = true},
+    selectedTimed = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true},
     selectedQuest = {[1] = true},
     selectedMobs = {[1] = true},
     weapon = "None",
@@ -62,6 +67,7 @@ local C_ROW = Color3.fromRGB(30, 24, 46)
 local C_ACCENT = Color3.fromRGB(157, 78, 221)
 local C_TEXT = Color3.fromRGB(240, 238, 248)
 local C_MUTED = Color3.fromRGB(185, 178, 206)
+
 local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
 gui.Name = "HubUI"
 gui.ResetOnSpawn = false
