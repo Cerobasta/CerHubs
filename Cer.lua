@@ -19,6 +19,7 @@ local TIMED_BOSSES = {
     {name = "Killua", label = "Killua (Boss)"},
     {name = "Guts", label = "Guts (Boss)"},
     {name = "Kizaru", label = "Kizaru (Boss)"}
+    {name = "Nicholas", label = "Nicholas (Boss)"}
 }
 
 -- 2. Quest Bosses (Priority 1)
