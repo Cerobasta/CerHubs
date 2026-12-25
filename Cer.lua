@@ -6,6 +6,7 @@ end
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
 local LP = Players.LocalPlayer
 
 local BG_ASSET_ID = "rbxassetid://5206932266"
@@ -19,8 +20,7 @@ local TIMED_BOSSES = {
     {name = "Choso", label = "Choso (Boss)"},
     {name = "Killua", label = "Killua (Boss)"},
     {name = "Guts", label = "Guts (Boss)"},
-    {name = "Kizaru", label = "Kizaru (Boss)"},
-    {name = "Nicholas", label = "Nicholas (Boss)"}
+    {name = "Kizaru", label = "Kizaru (Boss)"}
 }
 
 -- 2. Quest Bosses (Priority 1)
@@ -47,12 +47,15 @@ local NORMAL_MOBS = {
 }
 
 local cfg = {
+    farmNicholas = false,
+    autoBell = false,
+    autoPresent = false,
     farmTimed = false,
     farmQuest = false,
     farmMob = false,
     autoEquip = true,
     noclip = true,
-    selectedTimed = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true},
+    selectedTimed = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true},
     selectedQuest = {[1] = true},
     selectedMobs = {[1] = true},
     weapon = "None",
@@ -161,7 +164,9 @@ closeBtn.ZIndex = 3
 minBtn.MouseButton1Click:Connect(function() main.Visible = false; reopenBtn.Visible = true end)
 reopenBtn.MouseButton1Click:Connect(function() main.Visible = true; reopenBtn.Visible = false end)
 closeBtn.MouseButton1Click:Connect(function()
-    cfg.farmTimed = false; cfg.farmQuest = false; cfg.farmMob = false; gui:Destroy()
+    cfg.farmNicholas = false; cfg.autoBell = false; cfg.autoPresent = false
+    cfg.farmTimed = false; cfg.farmQuest = false; cfg.farmMob = false
+    gui:Destroy()
 end)
 
 local side = Instance.new("Frame", main)
@@ -542,9 +547,12 @@ local function addSlider(parent, labelText, minV, maxV, defaultV, onChange)
     end)
 end
 
+-- Create Tabs: Main, Event, Settings
 local mainTab = createTab("Main", "👤", 1)
-local setTab = createTab("Settings", "⚙", 2)
+local eventTab = createTab("Event", "🎁", 2)
+local setTab = createTab("Settings", "⚙", 3)
 
+-- MAIN TAB
 addSection(mainTab, "Timed Bosses (Top Priority)")
 addMultiDropdown(mainTab, "Select Timed", TIMED_BOSSES, cfg.selectedTimed, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Timed Bosses", false, function(v) cfg.farmTimed = v; lockedTarget = nil end)
@@ -557,6 +565,13 @@ addSection(mainTab, "Normal Mobs (Priority 2)")
 addMultiDropdown(mainTab, "Select Mobs", NORMAL_MOBS, cfg.selectedMobs, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Normal Mobs", false, function(v) cfg.farmMob = v; lockedTarget = nil end)
 
+-- EVENT TAB (Christmas Presents + Nicholas Boss + Christmas Bell)
+addSection(eventTab, "Christmas Event")
+addToggle(eventTab, "Auto Collect Presents (1.5s)", false, function(v) cfg.autoPresent = v; lockedTarget = nil end)
+addToggle(eventTab, "Farm Nicholas (Event Boss)", false, function(v) cfg.farmNicholas = v; lockedTarget = nil end)
+addToggle(eventTab, "Auto Ring Christmas Bell", false, function(v) cfg.autoBell = v end)
+
+-- SETTINGS TAB
 addSection(setTab, "Combat & Tween Settings")
 addToggle(setTab, "Auto Equip Weapon", true, function(v) cfg.autoEquip = v end)
 addSingleDropdown(setTab, "Weapon", function()
@@ -579,8 +594,6 @@ end, "Behind", function(item) cfg.method = item.name end, false)
 addSlider(setTab, "Distance Offset", 1, 15, cfg.dist, function(v) cfg.dist = v end)
 addSlider(setTab, "Tween Speed", 25, 220, cfg.speed, function(v) cfg.speed = v end)
 addToggle(setTab, "Noclip During Tween", true, function(v) cfg.noclip = v end)
-local RS = game:GetService("ReplicatedStorage")
-
 local function getOffsetCFrame()
     local d = cfg.dist
     if cfg.method == "Above" then return CFrame.new(0, d, 0) * CFrame.Angles(math.rad(-90), 0, 0)
@@ -627,6 +640,64 @@ local function findClosestInEnemyNPCs(nameMap)
     return closest
 end
 
+local function findClosestPresent()
+    local char = LP.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil, nil end
+
+    local ignore = workspace:FindFirstChild("Ignore")
+    local xmas = ignore and ignore:FindFirstChild("Christmas")
+    local runtime = xmas and xmas:FindFirstChild("Runtime")
+    if not runtime then return nil, nil end
+
+    local closestObj, closestPart, shortest = nil, nil, math.huge
+    for _, obj in ipairs(runtime:GetChildren()) do
+        local part = nil
+        if obj:IsA("BasePart") then
+            part = obj
+        elseif obj:IsA("Model") then
+            part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+        end
+        if part then
+            local dist = (hrp.Position - part.Position).Magnitude
+            if dist < shortest then
+                shortest = dist
+                closestObj = obj
+                closestPart = part
+            end
+        end
+    end
+    return closestObj, closestPart
+end
+
+local function getChristmasBell()
+    local ignore = workspace:FindFirstChild("Ignore")
+    local chars = ignore and ignore:FindFirstChild("Characters")
+    local npcs = chars and chars:FindFirstChild("NPCs")
+    local friendly = npcs and npcs:FindFirstChild("FriendlyNPCs")
+    local gatehaven = friendly and friendly:FindFirstChild("Gatehaven")
+    local bell = gatehaven and gatehaven:FindFirstChild("Christmas Bell")
+    if not bell then return nil, nil end
+
+    local part = bell:IsA("BasePart") and bell or (bell.PrimaryPart or bell:FindFirstChildWhichIsA("BasePart", true))
+    return bell, part
+end
+
+local function triggerPrompt(targetObj)
+    for _, desc in ipairs(targetObj:GetDescendants()) do
+        if desc:IsA("ProximityPrompt") then
+            if desc.HoldDuration <= 0.1 and fireproximityprompt then
+                fireproximityprompt(desc)
+            else
+                pcall(function() desc:InputHoldBegin() end)
+                if fireproximityprompt then
+                    pcall(function() fireproximityprompt(desc) end)
+                end
+            end
+        end
+    end
+end
+
 local function equipSelectedWeapon(char, hum)
     if not cfg.autoEquip then return end
     if cfg.weapon ~= "None" then
@@ -648,15 +719,15 @@ local function fireM1()
 end
 
 RunService.Stepped:Connect(function()
-    if (cfg.farmTimed or cfg.farmQuest or cfg.farmMob) and cfg.noclip and LP.Character then
+    if (cfg.farmNicholas or cfg.autoBell or cfg.autoPresent or cfg.farmTimed or cfg.farmQuest or cfg.farmMob) and cfg.noclip and LP.Character then
         for _, part in ipairs(LP.Character:GetDescendants()) do
             if part:IsA("BasePart") then part.CanCollide = false end
         end
     end
 end)
-
 task.spawn(function()
-    local lastAttack = 0
+    local lastAttack, lastBellTry = 0, 0
+    local holdingPresent, presentHoldStart = nil, 0
 
     while gui and gui.Parent do
         local ok, err = pcall(function()
@@ -664,8 +735,9 @@ task.spawn(function()
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
 
-            if not cfg.farmTimed and not cfg.farmQuest and not cfg.farmMob then
+            if not cfg.farmNicholas and not cfg.autoBell and not cfg.autoPresent and not cfg.farmTimed and not cfg.farmQuest and not cfg.farmMob then
                 lockedTarget = nil
+                holdingPresent = nil
                 statusLbl.Text = "Status: Idle"
                 return
             end
@@ -674,25 +746,101 @@ task.spawn(function()
                 return
             end
 
+            -- 1. Top Priority: Auto Collect Presents (holds 1.5s prompt cleanly)
+            if cfg.autoPresent then
+                local presentObj, presentPart = findClosestPresent()
+                if presentObj and presentPart then
+                    local goal = presentPart.CFrame * CFrame.new(0, 2, 0)
+                    local diff = goal.Position - hrp.Position
+                    local dist = diff.Magnitude
+
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                    hrp.AssemblyAngularVelocity = Vector3.zero
+
+                    if dist > 4 then
+                        holdingPresent = nil
+                        statusLbl.Text = "Gift:\n" .. presentObj.Name .. " (" .. math.floor(dist) .. "m)"
+                        local step = math.min(dist, cfg.speed * 0.05)
+                        hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step)
+                    else
+                        hrp.CFrame = goal
+                        if holdingPresent ~= presentObj then
+                            holdingPresent = presentObj
+                            presentHoldStart = tick()
+                            triggerPrompt(presentObj)
+                        end
+                        local elapsed = tick() - presentHoldStart
+                        statusLbl.Text = string.format("Opening Gift:\n%.1f / 1.6s", math.min(elapsed, 1.6))
+                        if elapsed >= 1.75 then
+                            for _, desc in ipairs(presentObj:GetDescendants()) do
+                                if desc:IsA("ProximityPrompt") then
+                                    pcall(function() desc:InputHoldEnd() end)
+                                end
+                            end
+                            holdingPresent = nil
+                        end
+                    end
+                    return
+                else
+                    holdingPresent = nil
+                end
+            end
+
             equipSelectedWeapon(char, hum)
 
             local timedMap = cfg.farmTimed and getActiveNames(TIMED_BOSSES, cfg.selectedTimed) or {}
             local questMap = cfg.farmQuest and getActiveNames(QUEST_BOSSES, cfg.selectedQuest) or {}
             local mobMap = cfg.farmMob and getActiveNames(NORMAL_MOBS, cfg.selectedMobs) or {}
 
-            if next(timedMap) then
+            -- 2. Event Boss Priority: Nicholas
+            local nicholasAlive = findClosestInEnemyNPCs({["Nicholas"] = true})
+            if cfg.farmNicholas and nicholasAlive then
+                lockedTarget = nicholasAlive
+            end
+
+            -- Auto Ring Christmas Bell when Nicholas is not currently spawned
+            if cfg.autoBell and not nicholasAlive and not isAlive(lockedTarget) then
+                local bellObj, bellPart = getChristmasBell()
+                if bellObj and bellPart then
+                    local goal = bellPart.CFrame * CFrame.new(0, 0, 3)
+                    local diff = goal.Position - hrp.Position
+                    local dist = diff.Magnitude
+
+                    statusLbl.Text = "Bell:\nRinging (" .. math.floor(dist) .. "m)"
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                    hrp.AssemblyAngularVelocity = Vector3.zero
+
+                    if dist > 4 then
+                        local step = math.min(dist, cfg.speed * 0.05)
+                        hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step)
+                    else
+                        hrp.CFrame = goal
+                        if tick() - lastBellTry >= 1.2 then
+                            lastBellTry = tick()
+                            triggerPrompt(bellObj)
+                        end
+                    end
+                    return
+                end
+            end
+
+            -- 3. Timed Boss Priority
+            if not isAlive(lockedTarget) and next(timedMap) then
                 local tb = findClosestInEnemyNPCs(timedMap)
                 if tb then lockedTarget = tb end
             end
 
+            -- 4. Quest Boss Priority
             if not isAlive(lockedTarget) and next(questMap) then
                 local qb = findClosestInEnemyNPCs(questMap)
                 if qb then lockedTarget = qb end
             end
 
+            -- Acquire target if previous target died
             if not isAlive(lockedTarget) then
                 lockedTarget = nil
-                if next(timedMap) then lockedTarget = findClosestInEnemyNPCs(timedMap) end
+                if cfg.farmNicholas and nicholasAlive then lockedTarget = nicholasAlive end
+                if not lockedTarget and next(timedMap) then lockedTarget = findClosestInEnemyNPCs(timedMap) end
                 if not lockedTarget and next(questMap) then lockedTarget = findClosestInEnemyNPCs(questMap) end
                 if not lockedTarget and next(mobMap) then lockedTarget = findClosestInEnemyNPCs(mobMap) end
             end
