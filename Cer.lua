@@ -1,5 +1,5 @@
-if game:GetService("CoreGui"):FindFirstChild("HubUI") then
-    game:GetService("CoreGui").HubUI:Destroy()
+if game:GetService("CoreGui"):FindFirstChild("HubUI") 
+then game:GetService("CoreGui").HubUI:Destroy()
 end
 
 local Players = game:GetService("Players")
