@@ -1,5 +1,6 @@
-if game:GetService("CoreGui"):FindFirstChild("HubUI") 
-then game:GetService("CoreGui").HubUI:Destroy()
+local uiParent = (gethui and gethui()) or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+if uiParent:FindFirstChild("HubUI") then
+    uiParent.HubUI:Destroy()
 end
 
 local Players = game:GetService("Players")
@@ -51,7 +52,7 @@ local cfg = {
     farmMob = false,
     autoEquip = true,
     noclip = true,
-    selectedTimed = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true},
+    selectedTimed = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true},
     selectedQuest = {[1] = true},
     selectedMobs = {[1] = true},
     weapon = "None",
@@ -68,10 +69,10 @@ local C_ROW = Color3.fromRGB(30, 24, 46)
 local C_ACCENT = Color3.fromRGB(157, 78, 221)
 local C_TEXT = Color3.fromRGB(240, 238, 248)
 local C_MUTED = Color3.fromRGB(185, 178, 206)
-
-local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
+local gui = Instance.new("ScreenGui")
 gui.Name = "HubUI"
 gui.ResetOnSpawn = false
+gui.Parent = uiParent
 
 local reopenBtn = Instance.new("TextButton", gui)
 reopenBtn.Size = UDim2.new(0, 44, 0, 44)
@@ -544,22 +545,18 @@ end
 local mainTab = createTab("Main", "👤", 1)
 local setTab = createTab("Settings", "⚙", 2)
 
--- Section 1: Timed / Server Bosses (Top Priority)
 addSection(mainTab, "Timed Bosses (Top Priority)")
 addMultiDropdown(mainTab, "Select Timed", TIMED_BOSSES, cfg.selectedTimed, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Timed Bosses", false, function(v) cfg.farmTimed = v; lockedTarget = nil end)
 
--- Section 2: Quest Bosses (Priority 1)
 addSection(mainTab, "Quest Bosses (Priority 1)")
 addMultiDropdown(mainTab, "Select Quest Boss", QUEST_BOSSES, cfg.selectedQuest, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Quest Bosses", false, function(v) cfg.farmQuest = v; lockedTarget = nil end)
 
--- Section 3: Normal Mobs (Priority 2)
 addSection(mainTab, "Normal Mobs (Priority 2)")
 addMultiDropdown(mainTab, "Select Mobs", NORMAL_MOBS, cfg.selectedMobs, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Normal Mobs", false, function(v) cfg.farmMob = v; lockedTarget = nil end)
 
--- Settings Tab (Tween Only due to Movement Restrictions)
 addSection(setTab, "Combat & Tween Settings")
 addToggle(setTab, "Auto Equip Weapon", true, function(v) cfg.autoEquip = v end)
 addSingleDropdown(setTab, "Weapon", function()
@@ -683,19 +680,16 @@ task.spawn(function()
             local questMap = cfg.farmQuest and getActiveNames(QUEST_BOSSES, cfg.selectedQuest) or {}
             local mobMap = cfg.farmMob and getActiveNames(NORMAL_MOBS, cfg.selectedMobs) or {}
 
-            -- Priority 0: Interrupt anything if a Timed Boss is alive
             if next(timedMap) then
                 local tb = findClosestInEnemyNPCs(timedMap)
                 if tb then lockedTarget = tb end
             end
 
-            -- Priority 1: Interrupt Normal Mobs if a Quest Boss is alive
             if not isAlive(lockedTarget) and next(questMap) then
                 local qb = findClosestInEnemyNPCs(questMap)
                 if qb then lockedTarget = qb end
             end
 
-            -- Acquire new target if previous target died
             if not isAlive(lockedTarget) then
                 lockedTarget = nil
                 if next(timedMap) then lockedTarget = findClosestInEnemyNPCs(timedMap) end
