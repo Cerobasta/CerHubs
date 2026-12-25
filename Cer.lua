@@ -18,7 +18,7 @@ local TIMED_BOSSES = {
     {name = "Choso", label = "Choso (Boss)"},
     {name = "Killua", label = "Killua (Boss)"},
     {name = "Guts", label = "Guts (Boss)"},
-    {name = "Kizaru", label = "Kizaru (Boss)"}
+    {name = "Kizaru", label = "Kizaru (Boss)"},
     {name = "Nicholas", label = "Nicholas (Boss)"}
 }
 
