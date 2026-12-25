@@ -616,6 +616,22 @@ local function getActiveNames(items, selectedTable)
     return names
 end
 
+-- Unified movement step using cfg.speed from the Settings tab
+local function tweenStepTo(hrp, goalCFrame, keepRotation)
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
+    local diff = goalCFrame.Position - hrp.Position
+    local dist = diff.Magnitude
+    if dist > 3 then
+        local step = math.min(dist, cfg.speed * 0.05)
+        local nextPos = hrp.Position + diff.Unit * step
+        hrp.CFrame = keepRotation and (CFrame.new(nextPos) * goalCFrame.Rotation) or CFrame.new(nextPos)
+    else
+        hrp.CFrame = keepRotation and goalCFrame or CFrame.new(goalCFrame.Position)
+    end
+    return dist
+end
+
 local function findClosestInEnemyNPCs(nameMap)
     local char = LP.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -640,6 +656,7 @@ local function findClosestInEnemyNPCs(nameMap)
     return closest
 end
 
+-- Ignores Present1 (quest item) and finds the closest collectible present
 local function findClosestPresent()
     local char = LP.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -652,18 +669,20 @@ local function findClosestPresent()
 
     local closestObj, closestPart, shortest = nil, nil, math.huge
     for _, obj in ipairs(runtime:GetChildren()) do
-        local part = nil
-        if obj:IsA("BasePart") then
-            part = obj
-        elseif obj:IsA("Model") then
-            part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
-        end
-        if part then
-            local dist = (hrp.Position - part.Position).Magnitude
-            if dist < shortest then
-                shortest = dist
-                closestObj = obj
-                closestPart = part
+        if obj.Name ~= "Present1" then
+            local part = nil
+            if obj:IsA("BasePart") then
+                part = obj
+            elseif obj:IsA("Model") then
+                part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+            end
+            if part then
+                local dist = (hrp.Position - part.Position).Magnitude
+                if dist < shortest then
+                    shortest = dist
+                    closestObj = obj
+                    closestPart = part
+                end
             end
         end
     end
@@ -746,24 +765,17 @@ task.spawn(function()
                 return
             end
 
-            -- 1. Top Priority: Auto Collect Presents (holds 1.5s prompt cleanly)
+            -- 1. Top Priority: Auto Collect Presents (skips Present1, follows cfg.speed)
             if cfg.autoPresent then
                 local presentObj, presentPart = findClosestPresent()
                 if presentObj and presentPart then
                     local goal = presentPart.CFrame * CFrame.new(0, 2, 0)
-                    local diff = goal.Position - hrp.Position
-                    local dist = diff.Magnitude
-
-                    hrp.AssemblyLinearVelocity = Vector3.zero
-                    hrp.AssemblyAngularVelocity = Vector3.zero
+                    local dist = tweenStepTo(hrp, goal, false)
 
                     if dist > 4 then
                         holdingPresent = nil
                         statusLbl.Text = "Gift:\n" .. presentObj.Name .. " (" .. math.floor(dist) .. "m)"
-                        local step = math.min(dist, cfg.speed * 0.05)
-                        hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step)
                     else
-                        hrp.CFrame = goal
                         if holdingPresent ~= presentObj then
                             holdingPresent = presentObj
                             presentHoldStart = tick()
@@ -798,27 +810,17 @@ task.spawn(function()
                 lockedTarget = nicholasAlive
             end
 
-            -- Auto Ring Christmas Bell when Nicholas is not currently spawned
+            -- Auto Ring Christmas Bell (follows cfg.speed) when Nicholas is not spawned
             if cfg.autoBell and not nicholasAlive and not isAlive(lockedTarget) then
                 local bellObj, bellPart = getChristmasBell()
                 if bellObj and bellPart then
                     local goal = bellPart.CFrame * CFrame.new(0, 0, 3)
-                    local diff = goal.Position - hrp.Position
-                    local dist = diff.Magnitude
+                    local dist = tweenStepTo(hrp, goal, false)
 
                     statusLbl.Text = "Bell:\nRinging (" .. math.floor(dist) .. "m)"
-                    hrp.AssemblyLinearVelocity = Vector3.zero
-                    hrp.AssemblyAngularVelocity = Vector3.zero
-
-                    if dist > 4 then
-                        local step = math.min(dist, cfg.speed * 0.05)
-                        hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step)
-                    else
-                        hrp.CFrame = goal
-                        if tick() - lastBellTry >= 1.2 then
-                            lastBellTry = tick()
-                            triggerPrompt(bellObj)
-                        end
+                    if dist <= 4 and tick() - lastBellTry >= 1.2 then
+                        lastBellTry = tick()
+                        triggerPrompt(bellObj)
                     end
                     return
                 end
@@ -848,19 +850,9 @@ task.spawn(function()
             if lockedTarget and isAlive(lockedTarget) then
                 local tHrp = lockedTarget.HumanoidRootPart
                 local goal = tHrp.CFrame * getOffsetCFrame()
-                local diff = goal.Position - hrp.Position
-                local dist = diff.Magnitude
+                local dist = tweenStepTo(hrp, goal, true)
 
                 statusLbl.Text = "Tweening:\n" .. lockedTarget.Name .. " (" .. math.floor(dist) .. "m)"
-
-                hrp.AssemblyLinearVelocity = Vector3.zero
-                hrp.AssemblyAngularVelocity = Vector3.zero
-                if dist > 3 then
-                    local step = math.min(dist, cfg.speed * 0.05)
-                    hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step) * goal.Rotation
-                else
-                    hrp.CFrame = goal
-                end
 
                 if dist <= 10 and tick() - lastAttack >= 0.12 then
                     lastAttack = tick()
