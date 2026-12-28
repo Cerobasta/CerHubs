@@ -11,7 +11,7 @@ local LP = Players.LocalPlayer
 
 local BG_ASSET_ID = "rbxassetid://5206932266"
 
--- 1. Timed / Server Bosses (Top Priority)
+-- 1. Timed / Server Bosses (Main Tab - Top Priority)
 local TIMED_BOSSES = {
     {name = "Zoro", label = "Zoro (Boss)"},
     {name = "Shanks", label = "Shanks (Boss)"},
@@ -23,7 +23,7 @@ local TIMED_BOSSES = {
     {name = "Kizaru", label = "Kizaru (Boss)"}
 }
 
--- 2. Quest Bosses (Priority 1)
+-- 2. Quest Bosses (Main Tab - Priority 1)
 local QUEST_BOSSES = {
     {name = "Usopp", label = "Usopp (Lv 70+)"},
     {name = "Yasopp", label = "Yasopp (Lv 260+)"},
@@ -32,7 +32,7 @@ local QUEST_BOSSES = {
     {name = "Sengoku", label = "Sengoku (Lv 1400+)"}
 }
 
--- 3. Normal Mobs (Priority 2)
+-- 3. Normal Mobs (Main Tab - Priority 2)
 local NORMAL_MOBS = {
     {name = "Bandit", label = "Bandit (Lv 1+)"},
     {name = "Bandit Brute", label = "Bandit Brute (Lv 35+)"},
@@ -46,22 +46,34 @@ local NORMAL_MOBS = {
     {name = "Kuma", label = "Kuma (Lv 1220+)"}
 }
 
+-- 4. Endless Dream Vision Priority (5 = Mythic -> 1 = Common, -99 = Never Pick)
+local VISION_TIERS = {
+    ["Void Heart"] = 5,
+    ["Thermal Shock"] = 4, ["Last Moon"] = 4,
+    ["Glass Heart"] = -99,
+    ["Chain Reaction"] = 3, ["Blood Moon"] = 3, ["Last Stand"] = 3, ["Frostbite"] = 3,
+    ["Storm Call"] = 3, ["Falling Stars"] = 3, ["Doom Mark"] = 3, ["Guardian Moon"] = 3,
+    ["Shatter"] = 3, ["Overcharge"] = 3, ["Thorns"] = 3, ["Rising Dream"] = 3,
+    ["Second Wind"] = 2, ["Deep Breath"] = 2, ["Keen Eye"] = 2, ["Opening Strike"] = 2,
+    ["Blaze"] = 2, ["Venom"] = 2, ["Restless Souls"] = 2, ["Tidal Pull"] = 2,
+    ["Wildfire"] = 2, ["Plague"] = 2,
+    ["Quick Hands"] = 1, ["Iron Skin"] = 1, ["Sharp Edge"] = 1, ["Light Feet"] = 1,
+    ["Thick Blood"] = 1, ["Shockwave"] = 1, ["Lucky Dice"] = 1,
+}
+
+local VISION_LOOKUP = {}
+for name, tier in pairs(VISION_TIERS) do
+    VISION_LOOKUP[string.lower(name)] = {name = name, tier = tier}
+end
+
 local cfg = {
-    farmNicholas = false,
-    autoBell = false,
-    autoPresent = false,
-    farmTimed = false,
-    farmQuest = false,
-    farmMob = false,
-    autoEquip = true,
-    noclip = true,
+    farmTimed = false, farmQuest = false, farmMob = false,
     selectedTimed = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true},
     selectedQuest = {[1] = true},
     selectedMobs = {[1] = true},
-    weapon = "None",
-    method = "Behind",
-    dist = 4,
-    speed = 85
+    autoPresent = false, farmNicholas = false, autoBell = false,
+    dungeonFarm = false, autoVision = false, autoDoor = false, doorMode = "Priority",
+    autoEquip = true, noclip = true, weapon = "None", method = "Behind", dist = 4, speed = 85
 }
 
 local lockedTarget = nil
@@ -94,8 +106,8 @@ rStroke.Color = C_ACCENT
 rStroke.Thickness = 2
 
 local main = Instance.new("Frame", gui)
-main.Size = UDim2.new(0, 480, 0, 310)
-main.Position = UDim2.new(0.5, -240, 0.5, -155)
+main.Size = UDim2.new(0, 480, 0, 315)
+main.Position = UDim2.new(0.5, -240, 0.5, -157)
 main.BackgroundColor3 = C_BG
 main.ClipsDescendants = true
 main.Active = true
@@ -107,7 +119,6 @@ mStroke.Thickness = 1.5
 
 local bgImg = Instance.new("ImageLabel", main)
 bgImg.Size = UDim2.new(1, 0, 1, 0)
-bgImg.Position = UDim2.new(0, 0, 0, 0)
 bgImg.BackgroundTransparency = 1
 bgImg.Image = BG_ASSET_ID
 bgImg.ScaleType = Enum.ScaleType.Crop
@@ -166,6 +177,7 @@ reopenBtn.MouseButton1Click:Connect(function() main.Visible = true; reopenBtn.Vi
 closeBtn.MouseButton1Click:Connect(function()
     cfg.farmNicholas = false; cfg.autoBell = false; cfg.autoPresent = false
     cfg.farmTimed = false; cfg.farmQuest = false; cfg.farmMob = false
+    cfg.dungeonFarm = false; cfg.autoVision = false; cfg.autoDoor = false
     gui:Destroy()
 end)
 
@@ -547,12 +559,13 @@ local function addSlider(parent, labelText, minV, maxV, defaultV, onChange)
     end)
 end
 
--- Create Tabs: Main, Event, Settings
+-- Create 4 Tabs: Main, Event, Dungeon, Settings
 local mainTab = createTab("Main", "👤", 1)
 local eventTab = createTab("Event", "🎁", 2)
-local setTab = createTab("Settings", "⚙", 3)
+local dungeonTab = createTab("Dungeon", "⚔", 3)
+local setTab = createTab("Settings", "⚙", 4)
 
--- MAIN TAB
+-- 1. MAIN TAB
 addSection(mainTab, "Timed Bosses (Top Priority)")
 addMultiDropdown(mainTab, "Select Timed", TIMED_BOSSES, cfg.selectedTimed, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Timed Bosses", false, function(v) cfg.farmTimed = v; lockedTarget = nil end)
@@ -565,13 +578,26 @@ addSection(mainTab, "Normal Mobs (Priority 2)")
 addMultiDropdown(mainTab, "Select Mobs", NORMAL_MOBS, cfg.selectedMobs, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Normal Mobs", false, function(v) cfg.farmMob = v; lockedTarget = nil end)
 
--- EVENT TAB (Christmas Presents + Nicholas Boss + Christmas Bell)
+-- 2. EVENT TAB
 addSection(eventTab, "Christmas Event")
 addToggle(eventTab, "Auto Collect Presents (1.5s)", false, function(v) cfg.autoPresent = v; lockedTarget = nil end)
 addToggle(eventTab, "Farm Nicholas (Event Boss)", false, function(v) cfg.farmNicholas = v; lockedTarget = nil end)
 addToggle(eventTab, "Auto Ring Christmas Bell", false, function(v) cfg.autoBell = v end)
 
--- SETTINGS TAB
+-- 3. DUNGEON TAB
+addSection(dungeonTab, "Endless Dream Dungeon")
+addToggle(dungeonTab, "Auto Farm Dungeon", false, function(v) cfg.dungeonFarm = v; lockedTarget = nil end)
+addToggle(dungeonTab, "Auto Pick Best Vision", false, function(v) cfg.autoVision = v end)
+addToggle(dungeonTab, "Auto Choose Best Door", false, function(v) cfg.autoDoor = v end)
+addSingleDropdown(dungeonTab, "Door Priority", function()
+    return {
+        {name = "Priority", label = "Shards > Crystal > Yen > HP"},
+        {name = "1", label = "Always Left (Door 1)"},
+        {name = "2", label = "Always Right (Door 2)"}
+    }
+end, "Shards > Crystal > Yen > HP", function(item) cfg.doorMode = item.name end, false)
+
+-- 4. SETTINGS TAB
 addSection(setTab, "Combat & Tween Settings")
 addToggle(setTab, "Auto Equip Weapon", true, function(v) cfg.autoEquip = v end)
 addSingleDropdown(setTab, "Weapon", function()
@@ -616,7 +642,6 @@ local function getActiveNames(items, selectedTable)
     return names
 end
 
--- Unified movement step using cfg.speed from the Settings tab
 local function tweenStepTo(hrp, goalCFrame, keepRotation)
     hrp.AssemblyLinearVelocity = Vector3.zero
     hrp.AssemblyAngularVelocity = Vector3.zero
@@ -656,7 +681,6 @@ local function findClosestInEnemyNPCs(nameMap)
     return closest
 end
 
--- Ignores Present1 (quest item) and finds the closest collectible present
 local function findClosestPresent()
     local char = LP.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -732,20 +756,187 @@ local function fireM1()
     local remotes = RS:FindFirstChild("Remotes")
     local events = remotes and remotes:FindFirstChild("Events")
     local m1 = events and events:FindFirstChild("M1")
-    if m1 then
-        m1:FireServer("Action", 1)
+    if m1 then m1:FireServer("Action", 1) end
+end
+local function isActuallyVisible(obj, rootStop)
+    local curr = obj
+    while curr and curr ~= rootStop do
+        if curr:IsA("GuiObject") and not curr.Visible then return false end
+        if curr:IsA("ScreenGui") and not curr.Enabled then return false end
+        curr = curr.Parent
     end
+    return true
 end
 
+local function getDungeonRemote()
+    local remotes = RS:FindFirstChild("Remotes")
+    local events = remotes and remotes:FindFirstChild("Events")
+    return events and events:FindFirstChild("DungeonRun")
+end
+
+-- Scans all alive enemies in workspace.DungeonMap + EnemyNPCs near the dungeon/player
+local function findClosestDungeonEnemy()
+    local char = LP.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+
+    local dMap = workspace:FindFirstChild("DungeonMap")
+    local anchorPos = hrp.Position
+    if dMap then
+        if dMap:IsA("BasePart") then
+            anchorPos = dMap.Position
+        elseif dMap:IsA("Model") then
+            anchorPos = dMap:GetBoundingBox().Position
+        end
+    end
+
+    local closest, shortest = nil, math.huge
+
+    -- 1. Check anything spawned directly inside workspace.DungeonMap
+    if dMap then
+        for _, obj in ipairs(dMap:GetDescendants()) do
+            if obj:IsA("Model") and obj ~= char and not Players:GetPlayerFromCharacter(obj) and isAlive(obj) then
+                local dist = (hrp.Position - obj.HumanoidRootPart.Position).Magnitude
+                if dist < shortest then
+                    shortest = dist
+                    closest = obj
+                end
+            end
+        end
+    end
+
+    -- 2. Check workspace.Ignore.Characters.NPCs.EnemyNPCs (Timed Bosses, Quest Bosses, Mobs)
+    local ignore = workspace:FindFirstChild("Ignore")
+    local chars = ignore and ignore:FindFirstChild("Characters")
+    local npcs = chars and chars:FindFirstChild("NPCs")
+    local enemies = npcs and npcs:FindFirstChild("EnemyNPCs")
+    if enemies then
+        for _, obj in ipairs(enemies:GetChildren()) do
+            if obj:IsA("Model") and obj ~= char and not Players:GetPlayerFromCharacter(obj) and isAlive(obj) then
+                local ePos = obj.HumanoidRootPart.Position
+                local nearMap = (ePos - anchorPos).Magnitude <= 350
+                local nearPlayer = (ePos - hrp.Position).Magnitude <= 350
+                if nearMap or nearPlayer then
+                    local dist = (hrp.Position - ePos).Magnitude
+                    if dist < shortest then
+                        shortest = dist
+                        closest = obj
+                    end
+                end
+            end
+        end
+    end
+
+    return closest
+end
+
+local function tryPickBestVision()
+    local pGui = LP:FindFirstChild("PlayerGui")
+    if not pGui then return nil end
+
+    local bestVision = nil
+    local bestTier = 0
+
+    for _, obj in ipairs(pGui:GetDescendants()) do
+        if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and obj.Text ~= "" and isActuallyVisible(obj, pGui) then
+            local cleanText = string.lower(obj.Text:gsub("^%s+", ""):gsub("%s+$", ""))
+            local match = VISION_LOOKUP[cleanText]
+            if match and match.tier > bestTier then
+                bestTier = match.tier
+                bestVision = match.name
+            end
+        end
+    end
+
+    if bestVision then
+        local remote = getDungeonRemote()
+        if remote then remote:FireServer("Pick", bestVision) end
+    end
+    return bestVision
+end
+
+local function getDoorRewardScore(text)
+    local lower = string.lower(text)
+    if string.find(lower, "dream shard") or string.find(lower, "shard") then
+        return 4, "Dream Shards"
+    elseif string.find(lower, "crystal") then
+        return 3, "Crystals"
+    elseif string.find(lower, "yen") then
+        return 2, "Yen"
+    elseif string.find(lower, "heal") or string.find(lower, "health") or string.find(lower, "hp") then
+        return 1, "Health"
+    end
+    return 0, nil
+end
+
+local function tryPickBestDoor()
+    local pGui = LP:FindFirstChild("PlayerGui")
+    if not pGui then return nil, nil end
+
+    local floorHeaderVisible = false
+    local rewardCards = {}
+
+    for _, obj in ipairs(pGui:GetDescendants()) do
+        if obj:IsA("TextLabel") and obj.Text ~= "" and isActuallyVisible(obj, pGui) then
+            if string.find(string.upper(obj.Text), "CHOOSE THE NEXT FLOOR") then
+                floorHeaderVisible = true
+            else
+                local score, rName = getDoorRewardScore(obj.Text)
+                if score > 0 then
+                    table.insert(rewardCards, {
+                        x = obj.AbsolutePosition.X,
+                        score = score,
+                        rewardName = rName
+                    })
+                end
+            end
+        end
+    end
+
+    if not floorHeaderVisible then return nil, nil end
+
+    local remote = getDungeonRemote()
+    if not remote then return nil, nil end
+
+    if cfg.doorMode == "1" then
+        remote:FireServer("Door", 1)
+        return 1, "Door 1"
+    elseif cfg.doorMode == "2" then
+        remote:FireServer("Door", 2)
+        return 2, "Door 2"
+    end
+
+    table.sort(rewardCards, function(a, b) return a.x < b.x end)
+
+    if #rewardCards >= 2 then
+        local door1 = rewardCards[1]
+        local door2 = rewardCards[#rewardCards]
+        if door2.score > door1.score then
+            remote:FireServer("Door", 2)
+            return 2, door2.rewardName
+        else
+            remote:FireServer("Door", 1)
+            return 1, door1.rewardName
+        end
+    elseif #rewardCards == 1 then
+        remote:FireServer("Door", 1)
+        return 1, rewardCards[1].rewardName
+    end
+
+    remote:FireServer("Door", 1)
+    return 1, "Default"
+end
 RunService.Stepped:Connect(function()
-    if (cfg.farmNicholas or cfg.autoBell or cfg.autoPresent or cfg.farmTimed or cfg.farmQuest or cfg.farmMob) and cfg.noclip and LP.Character then
+    local anyActive = cfg.dungeonFarm or cfg.farmNicholas or cfg.autoBell or cfg.autoPresent or cfg.farmTimed or cfg.farmQuest or cfg.farmMob
+    if anyActive and cfg.noclip and LP.Character then
         for _, part in ipairs(LP.Character:GetDescendants()) do
             if part:IsA("BasePart") then part.CanCollide = false end
         end
     end
 end)
+
 task.spawn(function()
-    local lastAttack, lastBellTry = 0, 0
+    local lastAttack, lastBellTry, lastVisionTry, lastDoorTry = 0, 0, 0, 0
     local holdingPresent, presentHoldStart = nil, 0
 
     while gui and gui.Parent do
@@ -754,18 +945,59 @@ task.spawn(function()
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
 
-            if not cfg.farmNicholas and not cfg.autoBell and not cfg.autoPresent and not cfg.farmTimed and not cfg.farmQuest and not cfg.farmMob then
+            -- Passive Dungeon UI Listeners (Vision & Door Choice)
+            if cfg.autoVision and tick() - lastVisionTry >= 0.6 then
+                local picked = tryPickBestVision()
+                if picked then
+                    lastVisionTry = tick()
+                    statusLbl.Text = "Vision:\n" .. picked
+                end
+            end
+
+            if cfg.autoDoor and tick() - lastDoorTry >= 0.8 then
+                local doorNum, rewardLabel = tryPickBestDoor()
+                if doorNum then
+                    lastDoorTry = tick()
+                    statusLbl.Text = "Door " .. doorNum .. ":\n" .. tostring(rewardLabel)
+                end
+            end
+
+            local anyCombatOrCollect = cfg.dungeonFarm or cfg.farmNicholas or cfg.autoBell or cfg.autoPresent or cfg.farmTimed or cfg.farmQuest or cfg.farmMob
+            if not anyCombatOrCollect then
                 lockedTarget = nil
                 holdingPresent = nil
-                statusLbl.Text = "Status: Idle"
+                if not cfg.autoVision and not cfg.autoDoor then
+                    statusLbl.Text = "Status: Idle"
+                end
                 return
             end
+
             if not hrp or not hum then
                 statusLbl.Text = "Status: Respawning..."
                 return
             end
 
-            -- 1. Top Priority: Auto Collect Presents (skips Present1, follows cfg.speed)
+            -- MODE A: Endless Dream Dungeon Autofarm
+            if cfg.dungeonFarm then
+                equipSelectedWeapon(char, hum)
+                local dTarget = findClosestDungeonEnemy()
+                if dTarget and isAlive(dTarget) then
+                    local goal = dTarget.HumanoidRootPart.CFrame * getOffsetCFrame()
+                    local dist = tweenStepTo(hrp, goal, true)
+                    statusLbl.Text = "Dungeon:\n" .. dTarget.Name .. " (" .. math.floor(dist) .. "m)"
+
+                    if dist <= 10 and tick() - lastAttack >= 0.12 then
+                        lastAttack = tick()
+                        fireM1()
+                    end
+                else
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                    statusLbl.Text = "Dungeon:\nWaiting Wave / Choice"
+                end
+                return
+            end
+
+            -- MODE B: Event Presents (Skips Present1)
             if cfg.autoPresent then
                 local presentObj, presentPart = findClosestPresent()
                 if presentObj and presentPart then
@@ -798,25 +1030,23 @@ task.spawn(function()
                 end
             end
 
+            -- MODE C: Overworld Bosses & Mobs
             equipSelectedWeapon(char, hum)
 
             local timedMap = cfg.farmTimed and getActiveNames(TIMED_BOSSES, cfg.selectedTimed) or {}
             local questMap = cfg.farmQuest and getActiveNames(QUEST_BOSSES, cfg.selectedQuest) or {}
             local mobMap = cfg.farmMob and getActiveNames(NORMAL_MOBS, cfg.selectedMobs) or {}
 
-            -- 2. Event Boss Priority: Nicholas
             local nicholasAlive = findClosestInEnemyNPCs({["Nicholas"] = true})
             if cfg.farmNicholas and nicholasAlive then
                 lockedTarget = nicholasAlive
             end
 
-            -- Auto Ring Christmas Bell (follows cfg.speed) when Nicholas is not spawned
             if cfg.autoBell and not nicholasAlive and not isAlive(lockedTarget) then
                 local bellObj, bellPart = getChristmasBell()
                 if bellObj and bellPart then
                     local goal = bellPart.CFrame * CFrame.new(0, 0, 3)
                     local dist = tweenStepTo(hrp, goal, false)
-
                     statusLbl.Text = "Bell:\nRinging (" .. math.floor(dist) .. "m)"
                     if dist <= 4 and tick() - lastBellTry >= 1.2 then
                         lastBellTry = tick()
@@ -826,19 +1056,16 @@ task.spawn(function()
                 end
             end
 
-            -- 3. Timed Boss Priority
             if not isAlive(lockedTarget) and next(timedMap) then
                 local tb = findClosestInEnemyNPCs(timedMap)
                 if tb then lockedTarget = tb end
             end
 
-            -- 4. Quest Boss Priority
             if not isAlive(lockedTarget) and next(questMap) then
                 local qb = findClosestInEnemyNPCs(questMap)
                 if qb then lockedTarget = qb end
             end
 
-            -- Acquire target if previous target died
             if not isAlive(lockedTarget) then
                 lockedTarget = nil
                 if cfg.farmNicholas and nicholasAlive then lockedTarget = nicholasAlive end
