@@ -90,3 +90,127 @@ local C_ROW = Color3.fromRGB(30, 24, 46)
 local C_ACCENT = Color3.fromRGB(157, 78, 221)
 local C_TEXT = Color3.fromRGB(240, 238, 248)
 local C_MUTED = Color3.fromRGB(185, 178, 206)
+local gui = Instance.new("ScreenGui")
+gui.Name = "HubUI"
+gui.ResetOnSpawn = false
+gui.Parent = uiParent
+
+local reopenBtn = Instance.new("TextButton", gui)
+reopenBtn.Size = UDim2.new(0, 44, 0, 44)
+reopenBtn.Position = UDim2.new(0.08, 0, 0.2, 0)
+reopenBtn.BackgroundColor3 = C_SIDE
+reopenBtn.Text = "K"
+reopenBtn.TextColor3 = C_ACCENT
+reopenBtn.Font = Enum.Font.GothamBlack
+reopenBtn.TextSize = 20
+reopenBtn.Visible = false
+reopenBtn.Active = true
+reopenBtn.Draggable = true
+Instance.new("UICorner", reopenBtn).CornerRadius = UDim.new(1, 0)
+local rStroke = Instance.new("UIStroke", reopenBtn)
+rStroke.Color = C_ACCENT
+rStroke.Thickness = 2
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 480, 0, 315)
+main.Position = UDim2.new(0.5, -240, 0.5, -157)
+main.BackgroundColor3 = C_BG
+main.ClipsDescendants = true
+main.Active = true
+main.Draggable = true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 8)
+local mStroke = Instance.new("UIStroke", main)
+mStroke.Color = Color3.fromRGB(52, 40, 82)
+mStroke.Thickness = 1.5
+
+local bgImg = Instance.new("ImageLabel", main)
+bgImg.Size = UDim2.new(1, 0, 1, 0)
+bgImg.BackgroundTransparency = 1
+bgImg.Image = BG_ASSET_ID
+bgImg.ScaleType = Enum.ScaleType.Crop
+bgImg.ZIndex = 0
+Instance.new("UICorner", bgImg).CornerRadius = UDim.new(0, 8)
+
+local bgTint = Instance.new("Frame", main)
+bgTint.Size = UDim2.new(1, 0, 1, 0)
+bgTint.BackgroundColor3 = C_BG
+bgTint.BackgroundTransparency = 0.45
+bgTint.BorderSizePixel = 0
+bgTint.ZIndex = 1
+Instance.new("UICorner", bgTint).CornerRadius = UDim.new(0, 8)
+
+local topBar = Instance.new("Frame", main)
+topBar.Size = UDim2.new(1, 0, 0, 34)
+topBar.BackgroundColor3 = C_SIDE
+topBar.BackgroundTransparency = 0.2
+topBar.BorderSizePixel = 0
+topBar.ZIndex = 2
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 8)
+
+local titleLbl = Instance.new("TextLabel", topBar)
+titleLbl.Size = UDim2.new(1, -90, 1, 0)
+titleLbl.Position = UDim2.new(0, 14, 0, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "Kim's Hub"
+titleLbl.TextColor3 = C_TEXT
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.TextSize = 13
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.ZIndex = 3
+
+local minBtn = Instance.new("TextButton", topBar)
+minBtn.Size = UDim2.new(0, 26, 0, 26)
+minBtn.Position = UDim2.new(1, -60, 0, 4)
+minBtn.BackgroundTransparency = 1
+minBtn.Text = "—"
+minBtn.TextColor3 = C_TEXT
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 13
+minBtn.ZIndex = 3
+
+local closeBtn = Instance.new("TextButton", topBar)
+closeBtn.Size = UDim2.new(0, 26, 0, 26)
+closeBtn.Position = UDim2.new(1, -30, 0, 4)
+closeBtn.BackgroundTransparency = 1
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = C_TEXT
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.ZIndex = 3
+
+minBtn.MouseButton1Click:Connect(function() main.Visible = false; reopenBtn.Visible = true end)
+reopenBtn.MouseButton1Click:Connect(function() main.Visible = true; reopenBtn.Visible = false end)
+closeBtn.MouseButton1Click:Connect(function()
+    cfg.farmNicholas = false; cfg.autoBell = false; cfg.autoPresent = false
+    cfg.farmTimed = false; cfg.farmQuest = false; cfg.farmMob = false
+    cfg.dungeonFarm = false; cfg.autoVision = false; cfg.autoDoor = false
+    cfg.strikesFarm = false; cfg.autoRule = false
+    gui:Destroy()
+end)
+
+local side = Instance.new("Frame", main)
+side.Size = UDim2.new(0, 125, 1, -36)
+side.Position = UDim2.new(0, 0, 0, 36)
+side.BackgroundColor3 = C_SIDE
+side.BackgroundTransparency = 0.25
+side.BorderSizePixel = 0
+side.ZIndex = 2
+
+local statusLbl = Instance.new("TextLabel", side)
+statusLbl.Size = UDim2.new(1, -12, 0, 46)
+statusLbl.Position = UDim2.new(0, 6, 1, -52)
+statusLbl.BackgroundColor3 = C_BG
+statusLbl.BackgroundTransparency = 0.2
+statusLbl.Text = "Status: Idle"
+statusLbl.TextColor3 = C_MUTED
+statusLbl.Font = Enum.Font.Gotham
+statusLbl.TextSize = 10
+statusLbl.TextWrapped = true
+statusLbl.ZIndex = 3
+Instance.new("UICorner", statusLbl).CornerRadius = UDim.new(0, 6)
+
+local content = Instance.new("Frame", main)
+content.Size = UDim2.new(1, -133, 1, -42)
+content.Position = UDim2.new(0, 129, 0, 38)
+content.BackgroundTransparency = 1
+content.ZIndex = 2
